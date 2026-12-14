@@ -214,6 +214,24 @@ solar_energy: sensor.today_energy      # optional, „heute x kWh erzeugt“
 
 Akku-Ladestand als Ring, Erzeugung, Hausverbrauch, Netz und Akku jetzt (unter 1 kW in W), darunter die Tageskurve in 5-Minuten-Schritten mit PV-Spitze und Akku-Ladestand. Die Kurve kommt aus der Statistik (`state_class: measurement`), sonst aus dem Verlauf.
 
+## Saugroboter
+
+```yaml
+type: custom:glass-home-vacuum         # 12 × 8, schmal (unter 760 px) Karte oben
+entity: vacuum.roborock_s8
+# optional, sonst automatisch vom selben Gerät:
+map: image.roborock_s8_wohnung
+battery: sensor.roborock_s8_battery
+rooms:                                 # optional, sonst per roborock.get_maps
+  - name: Küche
+    segment: 17                        # Raum-ID aus roborock.get_maps
+  - name: Flur
+    area: flur                         # oder HA-Bereich (vacuum.clean_area)
+repeat: 1                              # Durchgänge bei Raumreinigung
+```
+
+Für die offizielle Roborock-Integration. Links die Karte der Integration (Tippen öffnet die Detailansicht), rechts Akku-Ring, Fläche, Dauer, letzte Reinigung und Fehler, Start/Pause/Station (die passende Aktion leuchtet), Räume zum Antippen, Saugstärke, Wischstufe und Verschleiß von Filter, Haupt- und Seitenbürste. Mit ausgewählten Räumen saugt Start nur diese (`app_segment_clean`), sonst die ganze Wohnung. Die Räume liest die Karte per `roborock.get_maps` (braucht einen Admin-Benutzer), sonst `rooms:` eintragen. Mock: `test/mock_saugroboter.html` (`?st=docked|paused|error`, `?rooms=yaml`).
+
 ## Müll
 
 ```yaml

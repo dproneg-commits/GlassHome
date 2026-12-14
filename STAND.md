@@ -1,6 +1,6 @@
 # Glass Home – Arbeitsstand
 
-Stand 08.11.2026, Version 0.9.9 (`dist/glass-home.js`, Doku im README.md).
+Stand 14.12.2026, Version 0.10.0 (`dist/glass-home.js`, Doku im README.md).
 Konzept: https://claude.ai/artifact/4R87DLWZevJCfrfkQHH4v9 · Mockups: `../mockups_kunde/` (Design Graphit gewählt).
 
 ## Umgebungen
@@ -17,6 +17,7 @@ Konzept: https://claude.ai/artifact/4R87DLWZevJCfrfkQHH4v9 · Mockups: `../mocku
 - Glass-Raster (12 Spalten) ist Standard-Ansicht, Größen ändert Dominik im Bearbeiten-Modus.
 - Im echten HA: Raumkarte, Kopfzeile, Navigation, Status, Müll, Kalender, Temperatur (Eltern).
 - Strategie (automatisches Dashboard) nur im Mock geprüft.
+- 0.10.0: Neue Karte `glass-home-vacuum` (Roborock): Karte, Akku, Start/Pause/Station, Räume aus `roborock.get_maps`, Saugstärke, Wischen, Verschleiß. Sensoren werden automatisch vom Gerät gefunden, nur `entity:` nötig. Nur im Mock `test/mock_saugroboter.html` geprüft, Test auf der Test-VM (1280×800) offen, Entity-ID des Saugers von Dominik offen.
 - 0.9.9: Tippen aufs Wetter öffnet ein eigenes Glass-Popup (jetzt, 24 Stunden, 7 Tage) statt der HA-Detailansicht. Aktuelle Werte (Temperatur, Wind, Feuchte, Regen, Druck auf Meereshöhe) kommen automatisch von der GeoSphere-Station LEIBNITZ, Vorhersage aus der Wetter-Entität. Mock `test/mock_wetter.html?open` geprüft, Test auf der VM offen.
 - 0.9.8: Neue Karte `glass-home-energy-mini` für die Startseite (Akku-Ring, Leistungen jetzt, Tageskurve 5 min). Nur im Mock `test/mock_energie.html?own=1&mini=1` geprüft, Test auf der Test-VM offen.
 - 0.9.7: Leistung unter 1 kW in W (Energiefluss, Akku, Kacheln).

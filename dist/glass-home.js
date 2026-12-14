@@ -1,5 +1,5 @@
 // Glass Home – Dashboard-Paket im Glas-Stil für Kundeninstallationen
-const GH_VERSION = '0.9.9';
+const GH_VERSION = '0.10.0';
 
 /* ------------------------------------------------------------------ */
 /* Gemeinsamer Stil (Graphit). Jede Farbe kann über das Theme          */
@@ -2836,6 +2836,265 @@ class GlassHomeEnergyMiniEditor extends GlassHomeFormEditor {
 }
 
 /* ------------------------------------------------------------------ */
+/* Saugroboter (Roborock)                                              */
+/* ------------------------------------------------------------------ */
+ICONS.vac = '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M7 6.5h10"/>';
+const VAC_FAN = { off: 'Aus', quiet: 'Leise', silent: 'Leise', gentle: 'Sanft', balanced: 'Normal', standard: 'Normal', turbo: 'Stark', strong: 'Stark', max: 'Max', max_plus: 'Max+' };
+const VAC_MOP = { off: 'Aus', mild: 'Wenig', low: 'Wenig', slight: 'Wenig', moderate: 'Mittel', medium: 'Mittel', intense: 'Viel', high: 'Viel', extreme: 'Max' };
+const VAC_STATE = { cleaning: 'Saugt', docked: 'In der Station', returning: 'Fährt zur Station', paused: 'Pausiert', idle: 'Bereit', error: 'Fehler' };
+// Verschleißteile: Schlüssel, Name, Lebensdauer in Stunden (Roborock-Angaben)
+const VAC_PARTS = [['filter_time_left', 'Filter', 150], ['main_brush_time_left', 'Hauptbürste', 300], ['side_brush_time_left', 'Seitenbürste', 200]];
+const VAC_ROOM_COLORS = ['#8fa9ff', '#f5c84c', '#80deea', '#b48cff', '#ff8a65', '#7ed08a', '#f06292', '#c9d2dc'];
+
+const VAC_STYLE = `
+  :host{container-type:inline-size}
+  :host(:not([gh-flat])){--gh-hc:#4dd0e1}
+  .vc{height:100%;padding:16px 18px;display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:auto minmax(0,1fr);gap:14px 18px;overflow:hidden}
+  .hd{grid-column:1/-1;display:flex;align-items:center;gap:9px;font-weight:600;font-size:16px;min-width:0}
+  .hd small{font-weight:400;font-size:12.5px;color:var(--gh-mute)}
+  .pill{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;padding:6px 12px;border-radius:20px;background:rgba(255,255,255,.08);color:var(--gh-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pill i{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+  .pill.run{background:rgba(77,208,225,.14);color:#4dd0e1}.pill.run i{box-shadow:0 0 0 4px rgba(77,208,225,.25)}
+  .pill.err{background:rgba(255,138,101,.16);color:#ff8a65}
+  .map{position:relative;border-radius:16px;background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.06);overflow:hidden;min-height:0;cursor:pointer}
+  .map img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+  .map .nm{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;color:var(--gh-mute);text-align:center;padding:20px}
+  .side{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto;scrollbar-width:none}
+  .st{display:flex;gap:14px;align-items:center}
+  .ring{position:relative;width:104px;height:104px;flex:none}
+  .ring svg{width:100%;height:100%}
+  .ring .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .ring b{font-size:22px;font-weight:600}.ring span{font-size:11.5px;color:var(--gh-mute);margin-top:2px}
+  .vals{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:6px;min-width:0}
+  .v{padding:7px 10px;border-radius:12px;background:rgba(255,255,255,.06);font-size:12px;color:var(--gh-mute);min-width:0}
+  .v b{display:block;color:var(--gh-txt);font-size:15px;font-weight:600;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .v b.ok{color:#7bdc8f}.v b.bad{color:#ff8a65}
+  .btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .btn{height:52px;border-radius:14px;border:1px solid var(--gh-line);background:var(--gh-ctl);color:var(--gh-txt);font:600 14px var(--glass-home-font,Inter,system-ui,sans-serif);display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;padding:0 6px}
+  .btn.go{background:#4dd0e1;color:#0f1a1c;border-color:transparent}
+  .btn:active{transform:scale(.97)}
+  .lbl{font-size:12px;color:var(--gh-mute);display:flex;justify-content:space-between;gap:8px;margin-bottom:-5px}
+  .lbl b{color:var(--gh-txt);font-weight:500}.lbl b.warn{color:var(--gh-warn)}
+  .rooms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+  .room{padding:9px 10px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid transparent;font-size:13px;display:flex;align-items:center;gap:7px;cursor:pointer;min-width:0}
+  .room span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .room i{width:9px;height:9px;border-radius:3px;flex:none}
+  .room.on{border-color:#4dd0e1;background:rgba(77,208,225,.12)}
+  .room.on::after{content:"✓";margin-left:auto;color:#4dd0e1;font-size:12px}
+  .seg{display:flex;gap:6px}
+  .seg span{flex:1;text-align:center;padding:8px 0;border-radius:11px;background:rgba(255,255,255,.06);font-size:12.5px;color:var(--gh-mute);cursor:pointer;white-space:nowrap}
+  .seg span.on{background:rgba(255,255,255,.16);color:var(--gh-txt);font-weight:600}
+  .care{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .care div{font-size:11.5px;color:var(--gh-mute);min-width:0}
+  .care b{color:var(--gh-txt);font-weight:600;font-size:12.5px;float:right}
+  .bar{height:5px;border-radius:3px;background:rgba(255,255,255,.1);margin-top:6px;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:3px}
+  .msg{font-size:13px;color:var(--gh-mute);line-height:1.45}
+  .sp{margin-top:auto}
+  @container (max-width:760px){.vc{grid-template-columns:1fr;grid-template-rows:auto minmax(180px,1fr) auto}.side{overflow:visible}}
+`;
+
+class GlassHomeVacuumCard extends HTMLElement {
+  static getConfigElement() { return document.createElement('glass-home-vacuum-editor'); }
+  static getStubConfig(hass) { return { entity: Object.keys(hass?.states || {}).find((id) => id.startsWith('vacuum.')) || '' }; }
+  setConfig(config) { this._config = { ...(config || {}) }; this._sel = new Set(); this._sig = ''; this._maps = null; if (this._hass) this._render(); }
+  set hass(hass) {
+    const first = !this._hass;
+    this._hass = hass;
+    if (!this._config) return;
+    if (first) this._loadRooms();
+    this._render();
+  }
+  getCardSize() { return 8; }
+  getGridOptions() { return { columns: 12, rows: 8, min_columns: 6 }; }
+
+  // Entitäten desselben Geräts, nach translation_key oder Endung der ID
+  _find(key, dom = 'sensor') {
+    const h = this._hass, c = this._config;
+    if (c[key]) return c[key];
+    const dev = h.entities?.[c.entity]?.device_id;
+    const ids = Object.keys(h.states).filter((id) => id.startsWith(dom + '.') && (dev ? h.entities?.[id]?.device_id === dev : true));
+    const base = (c.entity || '').split('.')[1] || '';
+    return ids.find((id) => dev && h.entities[id]?.translation_key === key)
+      || ids.find((id) => id === `${dom}.${base}_${key}`)
+      || (dev ? ids.find((id) => id.endsWith('_' + key)) : null) || null;
+  }
+  _battery() {
+    const h = this._hass, c = this._config;
+    const id = c.battery || this._find('battery');
+    const v = parseFloat(id ? h.states[id]?.state : h.states[c.entity]?.attributes.battery_level);
+    if (!isNaN(v)) return v;
+    const dev = h.entities?.[c.entity]?.device_id;
+    const b = dev && Object.keys(h.states).find((x) => x.startsWith('sensor.') && h.entities?.[x]?.device_id === dev && h.states[x].attributes.device_class === 'battery');
+    return b ? parseFloat(h.states[b].state) : null;
+  }
+
+  // Räume: aus der Konfiguration oder per roborock.get_maps
+  async _loadRooms() {
+    const h = this._hass, c = this._config;
+    if (c.rooms || !c.entity || !h.callWS) return;
+    try {
+      const res = await h.callWS({ type: 'execute_script', sequence: [{ action: 'roborock.get_maps', target: { entity_id: c.entity }, response_variable: 'r' }, { stop: 'ok', response_variable: 'r' }] });
+      const r = res?.response || {};
+      this._maps = (r[c.entity] || Object.values(r)[0] || {}).maps || [];
+      this._sig = '';
+      this._render();
+    } catch (e) { this._maps = []; }
+  }
+  _rooms() {
+    const c = this._config;
+    if (Array.isArray(c.rooms)) return c.rooms.map((r, i) => (typeof r === 'object' ? r : { name: String(r), segment: r })).map((r, i) => ({ ...r, name: r.name || `Raum ${r.segment}`, color: r.color || VAC_ROOM_COLORS[i % VAC_ROOM_COLORS.length] }));
+    const maps = this._maps || [];
+    const selId = this._find('selected_map', 'select');
+    const cur = selId && this._hass.states[selId]?.state;
+    const m = maps.find((x) => x.name === cur) || maps[0];
+    if (!m) return [];
+    const rooms = Array.isArray(m.rooms) ? m.rooms.map((x) => [x.segment_id ?? x.id, x.name]) : Object.entries(m.rooms || {});
+    return rooms.map(([seg, name], i) => ({ name: name || `Raum ${seg}`, segment: Number(seg), color: VAC_ROOM_COLORS[i % VAC_ROOM_COLORS.length] }));
+  }
+
+  _call(dom, svc, data = {}) { this._hass.callService(dom, svc, data); }
+  _start() {
+    const c = this._config, rooms = this._rooms().filter((r) => this._sel.has(r.name));
+    const st = this._hass.states[c.entity]?.state;
+    if (!rooms.length || st === 'paused') return this._call('vacuum', 'start', { entity_id: c.entity });
+    const areas = rooms.filter((r) => r.area).map((r) => r.area), segs = rooms.filter((r) => r.segment != null && !r.area).map((r) => Number(r.segment));
+    if (areas.length) this._call('vacuum', 'clean_area', { entity_id: c.entity, cleaning_area_id: areas });
+    if (segs.length) this._call('vacuum', 'send_command', { entity_id: c.entity, command: 'app_segment_clean', params: [{ segments: segs, repeat: c.repeat || 1 }] });
+    this._sel.clear();
+    this._sig = '';
+    this._render();
+  }
+
+  _when(id) {
+    const s = id && this._hass.states[id]?.state;
+    const t = s ? new Date(s) : null;
+    if (!t || isNaN(t)) return null;
+    const d0 = new Date(); d0.setHours(0, 0, 0, 0);
+    const d = Math.round((d0 - new Date(t).setHours(0, 0, 0, 0)) / 864e5);
+    const hm = t.toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' });
+    return d <= 0 ? `heute ${hm}` : d === 1 ? `gestern ${hm}` : `vor ${d} Tagen`;
+  }
+  _hours(id) {
+    const s = id && this._hass.states[id];
+    const v = parseFloat(s?.state);
+    if (isNaN(v)) return null;
+    const u = (s.attributes.unit_of_measurement || 'h').toLowerCase();
+    return u === 's' ? v / 3600 : u === 'min' ? v / 60 : u === 'd' ? v * 24 : v;
+  }
+  _num(id, unit) {
+    const s = id && this._hass.states[id];
+    const v = parseFloat(s?.state);
+    if (isNaN(v)) return null;
+    const u = s.attributes.unit_of_measurement || unit;
+    if (u === 's') return `${Math.round(v / 60)} min`;
+    if (u === 'h') return v < 1 ? `${Math.round(v * 60)} min` : `${fmt(v, 1)} h`;
+    return `${fmt(v, 0)} ${u}`;
+  }
+
+  _render() {
+    const h = this._hass, c = this._config;
+    if (!this.shadowRoot) this.attachShadow({ mode: 'open' });
+    const style = `<style>${GH_STYLE}${VAC_STYLE}</style>`;
+    const v = h.states[c.entity];
+    if (!v) {
+      if (this._sig === 'none') return;
+      this._sig = 'none';
+      this.shadowRoot.innerHTML = `${style}<div class="vc p"><div class="hd">${icon('vac', 18)}${esc(c.name || 'Saugroboter')}</div><div class="msg">Saugroboter im Karten-Editor wählen.</div></div>`;
+      return;
+    }
+    const mapId = c.map || this._find('map', 'image') || Object.keys(h.states).find((id) => id.startsWith('image.') && id.startsWith('image.' + c.entity.split('.')[1]));
+    const ids = {
+      status: this._find('status'), err: this._find('vacuum_error'), area: this._find('cleaning_area'), time: this._find('cleaning_time'),
+      prog: this._find('cleaning_progress'), last: this._find('last_clean_end') || this._find('last_clean_begin'), mop: this._find('mop_intensity', 'select'),
+    };
+    const parts = VAC_PARTS.map(([k, n, max]) => [this._find(k), n, max]).filter(([id]) => id && h.states[id]);
+    const watch = [c.entity, mapId, ...Object.values(ids), ...parts.map((p) => p[0])].filter(Boolean);
+    const sig = watch.map((id) => { const s = h.states[id]; return s ? s.state + (id === mapId ? s.attributes.entity_picture : '') + (id === c.entity ? s.attributes.fan_speed : '') : ''; }).join('|') + '|' + [...this._sel].join(',') + '|' + (this._maps ? this._maps.length : '-') + '|' + this._battery();
+    if (sig === this._sig) return;
+    this._sig = sig;
+
+    const st = v.state, run = st === 'cleaning' || st === 'returning';
+    const fmtS = (id) => (id && h.states[id] ? (h.formatEntityState ? h.formatEntityState(h.states[id]) : h.states[id].state) : null);
+    const errS = ids.err && h.states[ids.err]?.state;
+    const hasErr = st === 'error' || (errS && !['none', 'unknown', 'unavailable', 'ok', 'no_error'].includes(errS));
+    let pill = (ids.status && fmtS(ids.status)) || VAC_STATE[st] || (h.formatEntityState ? h.formatEntityState(v) : st);
+    const prog = ids.prog && parseFloat(h.states[ids.prog]?.state);
+    if (run && st === 'cleaning' && !isNaN(prog) && prog > 0) pill += ` · ${Math.round(prog)} %`;
+    const head = `<div class="hd">${icon('vac', 18)}${esc(c.name || 'Saugroboter')}<small>${esc(v.attributes.friendly_name || '')}</small>
+      <span class="pill ${hasErr ? 'err' : run ? 'run' : ''}"><i></i>${esc(pill)}</span></div>`;
+
+    const pic = mapId && h.states[mapId]?.attributes.entity_picture;
+    const map = `<div class="map" data-more="${esc(mapId || c.entity)}">${pic ? `<img src="${esc(pic)}" alt="">` : '<div class="nm">Keine Karte gefunden. Kartenbild (image.…) im Karten-Editor wählen.</div>'}</div>`;
+
+    const bat = this._battery(), C = 2 * Math.PI * 43;
+    const bCol = bat == null ? '#7bdc8f' : bat < 20 ? '#ff8a65' : bat < 40 ? '#f5c84c' : '#7bdc8f';
+    const charging = st === 'docked' && bat != null && bat < 100;
+    const ring = `<div class="ring"><svg viewBox="0 0 104 104"><circle cx="52" cy="52" r="43" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="9"/>
+      ${bat != null ? `<circle cx="52" cy="52" r="43" fill="none" stroke="${bCol}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(Math.max(0, Math.min(100, bat)) / 100) * C} ${C}" transform="rotate(-90 52 52)"/>` : ''}</svg>
+      <div class="c"><b>${bat != null ? Math.round(bat) + ' %' : '–'}</b><span>${charging ? 'lädt' : 'Akku'}</span></div></div>`;
+    const errTxt = hasErr ? fmtS(ids.err) || 'Fehler' : 'keine';
+    const vals = [['Fläche', this._num(ids.area, 'm²')], ['Dauer', this._num(ids.time, 's')], ['Zuletzt', this._when(ids.last)]]
+      .filter(([, x]) => x != null).map(([l, x]) => `<div class="v">${l}<b>${esc(x)}</b></div>`).join('')
+      + `<div class="v"${hasErr ? ' style="grid-column:1/-1"' : ''}>Fehler<b class="${hasErr ? 'bad' : 'ok'}">${esc(errTxt)}</b></div>`;
+
+    const paused = st === 'paused';
+    const btns = `<div class="btns">
+      <button class="btn ${run ? '' : 'go'}" data-act="start"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>${paused ? 'Weiter' : 'Start'}</button>
+      <button class="btn ${run ? 'go' : ''}" data-act="pause"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>Pause</button>
+      <button class="btn" data-act="home">${icon('home', 17)}Station</button></div>`;
+
+    const rooms = this._rooms();
+    const roomsH = rooms.length ? `<div class="lbl"><span>Räume</span><b>${this._sel.size ? `${this._sel.size} ausgewählt` : 'alle'}</b></div>
+      <div class="rooms">${rooms.map((r) => `<div class="room${this._sel.has(r.name) ? ' on' : ''}" data-room="${esc(r.name)}"><i style="background:${esc(r.color)}"></i><span>${esc(r.name)}</span></div>`).join('')}</div>` : '';
+
+    const fl = (v.attributes.fan_speed_list || []).filter((f) => f !== 'custom' && f !== 'off');
+    const fanH = fl.length ? `<div class="lbl"><span>Saugstärke</span></div><div class="seg">${fl.map((f) => `<span class="${f === v.attributes.fan_speed ? 'on' : ''}" data-fan="${esc(f)}">${esc(VAC_FAN[f] || f)}</span>`).join('')}</div>` : '';
+    const mop = ids.mop && h.states[ids.mop];
+    const mo = (mop?.attributes.options || []).filter((o) => o !== 'custom');
+    const mopH = mo.length ? `<div class="lbl"><span>Wischen</span></div><div class="seg">${mo.map((o) => `<span class="${o === mop.state ? 'on' : ''}" data-mop="${esc(o)}">${esc(VAC_MOP[o] || o)}</span>`).join('')}</div>` : '';
+
+    let warn = '';
+    const careH = parts.length ? `<div class="care">${parts.map(([id, n, max]) => {
+      const hr = this._hours(id), pct = hr == null ? 0 : Math.max(0, Math.min(100, (hr / max) * 100));
+      if (pct < 15 && !warn) warn = `${n} bald wechseln`;
+      const col = pct < 15 ? '#ff8a65' : pct < 45 ? '#f5c84c' : '#7bdc8f';
+      return `<div>${n}<b>${Math.round(pct)} %</b><div class="bar"><i style="width:${pct}%;background:${col}"></i></div></div>`;
+    }).join('')}</div>` : '';
+
+    this.shadowRoot.innerHTML = `${style}<div class="vc p">${head}${map}
+      <div class="side"><div class="st">${ring}<div class="vals">${vals}</div></div>${btns}${roomsH}${fanH}${mopH}
+        ${careH ? `<div class="lbl sp"><span>Wartung</span>${warn ? `<b class="warn">${warn}</b>` : ''}</div>${careH}` : ''}</div></div>`;
+
+    const sr = this.shadowRoot;
+    sr.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => {
+      const a = b.dataset.act;
+      if (a === 'start') this._start();
+      else this._call('vacuum', a === 'pause' ? 'pause' : 'return_to_base', { entity_id: c.entity });
+    }));
+    sr.querySelectorAll('[data-room]').forEach((b) => b.addEventListener('click', () => {
+      const n = b.dataset.room;
+      this._sel.has(n) ? this._sel.delete(n) : this._sel.add(n);
+      this._sig = '';
+      this._render();
+    }));
+    sr.querySelectorAll('[data-fan]').forEach((b) => b.addEventListener('click', () => this._call('vacuum', 'set_fan_speed', { entity_id: c.entity, fan_speed: b.dataset.fan })));
+    sr.querySelectorAll('[data-mop]').forEach((b) => b.addEventListener('click', () => this._call('select', 'select_option', { entity_id: ids.mop, option: b.dataset.mop })));
+    sr.querySelector('.map').addEventListener('click', (ev) => this.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId: ev.currentTarget.dataset.more }, bubbles: true, composed: true })));
+  }
+}
+class GlassHomeVacuumEditor extends GlassHomeFormEditor {
+  static schema = [
+    { name: 'entity', selector: { entity: { domain: 'vacuum' } } },
+    { name: 'map', selector: { entity: { domain: 'image' } } },
+    { name: 'battery', selector: { entity: { domain: 'sensor', device_class: 'battery' } } },
+    { name: 'name', selector: { text: {} } },
+  ];
+  static labels = { entity: 'Saugroboter', map: 'Kartenbild (Standard: automatisch)', battery: 'Akku-Sensor (Standard: automatisch)', name: 'Titel (Standard: Saugroboter)' };
+  static defaults = {};
+}
+
+/* ------------------------------------------------------------------ */
 /* Müllabfuhr (Waste Collection Schedule)                              */
 /* ------------------------------------------------------------------ */
 const WASTE_COLORS = [
@@ -3881,6 +4140,8 @@ if (!customElements.get('glass-home-battery')) customElements.define('glass-home
 if (!customElements.get('glass-home-battery-editor')) customElements.define('glass-home-battery-editor', GlassHomeBatteryEditor);
 if (!customElements.get('glass-home-energy-mini')) customElements.define('glass-home-energy-mini', GlassHomeEnergyMiniCard);
 if (!customElements.get('glass-home-energy-mini-editor')) customElements.define('glass-home-energy-mini-editor', GlassHomeEnergyMiniEditor);
+if (!customElements.get('glass-home-vacuum')) customElements.define('glass-home-vacuum', GlassHomeVacuumCard);
+if (!customElements.get('glass-home-vacuum-editor')) customElements.define('glass-home-vacuum-editor', GlassHomeVacuumEditor);
 if (!customElements.get('glass-home-waste')) customElements.define('glass-home-waste', GlassHomeWasteCard);
 if (!customElements.get('glass-home-waste-editor')) customElements.define('glass-home-waste-editor', GlassHomeWasteEditor);
 if (!customElements.get('glass-home-agenda')) customElements.define('glass-home-agenda', GlassHomeAgendaCard);
@@ -3905,6 +4166,7 @@ for (const card of [
   { type: 'glass-home-energy-flow', name: 'Glass Home – Energiefluss', description: 'PV, Netz, Haus und Akku jetzt, mit Fluss-Animation.' },
   { type: 'glass-home-energy-mini', name: 'Glass Home – Energie kompakt', description: 'Für die Startseite: Akku-Ring, PV, Haus, Netz und Akku jetzt, Tageskurve mit Spitze.' },
   { type: 'glass-home-battery', name: 'Glass Home – Akku', description: 'Ladestand, Leistung, Restzeit und heute geladen/entladen.' },
+  { type: 'glass-home-vacuum', name: 'Glass Home – Saugroboter', description: 'Roborock: Karte, Akku, Start/Pause/Station, Räume auswählen, Saugstärke, Wischen und Verschleißteile.' },
   { type: 'glass-home-waste', name: 'Glass Home – Müll', description: 'Nächste Abholtermine aus Waste Collection Schedule.' },
   { type: 'glass-home-agenda', name: 'Glass Home – Einkauf & Termine', description: 'Offene Einträge der Einkaufsliste zum Abhaken und Hinzufügen, dazu die nächsten Kalendertermine.' },
   { type: 'glass-home-temperature', name: 'Glass Home – Temperatur', description: 'Räume mit Temperatur, Luftfeuchte und Farbbalken, Warnung bei hoher Feuchte. Die Statuskachel Temperatur zeigt den Durchschnitt.' },

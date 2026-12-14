@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Glass Home · Mock Saugroboter</title>
+<style>
+html,body{margin:0;background:#141619;color:#eef1f4;font-family:Inter,system-ui,sans-serif}
+body{min-height:100vh;background:radial-gradient(60vw 60vw at 5% 0%,rgba(120,130,145,.32),transparent 65%),linear-gradient(160deg,#141619,#22262b) fixed}
+</style></head><body>
+<div id="host"></div>
+<script src="../dist/glass-home.js"></script>
+<script>
+// Roborock wie von der offiziellen Integration, Werte erfunden. ?st=docked|paused|error, ?rooms=yaml (Räume aus der Konfiguration statt get_maps)
+const q = new URLSearchParams(location.search), st = q.get('st') || 'cleaning';
+const S = {}, E = {};
+const add = (id, state, attrs, key) => { S[id] = { entity_id: id, state: String(state), attributes: { friendly_name: id, ...attrs }, last_changed: new Date().toISOString() }; E[id] = { entity_id: id, device_id: 'robo', translation_key: key }; };
+add('vacuum.roborock_s8', st, { friendly_name: 'Roborock S8', fan_speed: 'balanced', fan_speed_list: ['off', 'quiet', 'balanced', 'turbo', 'max', 'custom', 'max_plus'] });
+add('sensor.roborock_s8_battery', st === 'docked' ? 92 : 78, { unit_of_measurement: '%', device_class: 'battery' });
+add('sensor.roborock_s8_status', st === 'cleaning' ? 'segment_cleaning' : st, {}, 'status');
+add('sensor.roborock_s8_vacuum_error', st === 'error' ? 'main_brush_jammed' : 'none', {}, 'vacuum_error');
+add('sensor.roborock_s8_cleaning_area', 18.4, { unit_of_measurement: 'm²' }, 'cleaning_area');
+add('sensor.roborock_s8_cleaning_time', 1260, { unit_of_measurement: 's' }, 'cleaning_time');
+add('sensor.roborock_s8_cleaning_progress', 46, { unit_of_measurement: '%' }, 'cleaning_progress');
+add('sensor.roborock_s8_last_clean_end', new Date(Date.now() - 864e5).toISOString(), { device_class: 'timestamp' }, 'last_clean_end');
+add('sensor.roborock_s8_filter_time_left', 93, { unit_of_measurement: 'h' }, 'filter_time_left');
+add('sensor.roborock_s8_main_brush_time_left', 123, { unit_of_measurement: 'h' }, 'main_brush_time_left');
+add('sensor.roborock_s8_side_brush_time_left', 20, { unit_of_measurement: 'h' }, 'side_brush_time_left');
+add('select.roborock_s8_mop_intensity', 'moderate', { options: ['off', 'mild', 'moderate', 'intense', 'custom'] }, 'mop_intensity');
+add('select.roborock_s8_selected_map', 'Wohnung', { options: ['Wohnung'] }, 'selected_map');
+const R = [['Wohnzimmer', '#5c6ea8', 40, 40, 380, 300], ['Küche', '#a8913f', 420, 40, 320, 220], ['Flur', '#7c858e', 420, 260, 140, 340], ['Bad', '#4f8f97', 560, 260, 180, 160], ['Schlafzimmer', '#755ea8', 40, 340, 380, 260], ['Kinderzimmer', '#a8644e', 560, 420, 180, 180]];
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 640">${R.map(([, c, x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" stroke="#fff" stroke-opacity=".5"/>`).join('')}<circle cx="470" cy="585" r="10" fill="#7bdc8f"/><circle cx="440" cy="108" r="16" fill="#eef1f4"/></svg>`;
+add('image.roborock_s8_wohnung', new Date().toISOString(), { entity_picture: 'data:image/svg+xml,' + encodeURIComponent(svg) }, 'map');
+const calls = [];
+const hass = {
+  states: S, entities: E, devices: {}, areas: {}, user: { name: 'Dominik', is_admin: true }, config: { time_zone: 'Europe/Vienna' },
+  connection: { subscribeMessage() { return Promise.resolve(() => {}); } },
+  callService(d, s, data) { calls.push([d, s, data]); console.log('Dienst', d, s, JSON.stringify(data)); },
+  async callWS(msg) {
+    if (msg.type === 'execute_script') return { response: { 'vacuum.roborock_s8': { maps: [{ flag: 0, name: 'Wohnung', rooms: Object.fromEntries(R.map(([n], i) => [16 + i, n])) }] } } };
+    throw new Error(msg.type);
+  },
+};
+window.calls = calls;
+const VAC = { type: 'custom:glass-home-vacuum', entity: 'vacuum.roborock_s8', grid_options: { columns: 12, rows: 8 }, ...(q.get('rooms') === 'yaml' ? { rooms: [{ name: 'Küche', segment: 17 }, { name: 'Flur', area: 'flur' }] } : {}) };
+const view = { title: 'Saugroboter', path: 'sauger', type: 'custom:glass-home-grid', theme: 'glass_home_graphit', cards: [{ type: 'custom:glass-home-nav', grid_options: { columns: 12, rows: 1 } }, VAC] };
+const conf = { title: 'Zuhause', views: [{ title: 'Start', path: 'start', icon: 'mdi:home', cards: [] }, { ...view, icon: 'mdi:robot-vacuum' }] };
+const lovelace = { config: conf, editMode: false };
+const cards = view.cards.map((cc) => { const el = document.createElement(cc.type.slice(7)); el.setConfig(cc); el.config = cc; return el; });
+const v = document.createElement('glass-home-grid');
+const host = document.getElementById('host'); host.lovelace = lovelace; host.appendChild(v);
+v.setConfig(view); v.hass = hass; v.lovelace = lovelace; v.index = 1; v.cards = cards; v.hass = hass;
+</script></body></html>
